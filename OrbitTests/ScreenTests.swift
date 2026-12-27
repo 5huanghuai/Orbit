@@ -13,6 +13,23 @@ import CryptoKit
 @testable import Orbit
 
 extension LoopbackTests {
+    func testDisplayWakeOverExistingTunnel() async throws {
+        try fixture()
+        let model = Session(Launch(mac: mac, service: .desktop, only: .local))
+        defer { model.close(); try? Vault.remove(model.mac.pinID) }
+        try await beginScreen(model, screenPassword: password)
+        try await until("No desktop") {
+            model.desktopChanged()
+            return model.phase == .connected
+        }
+        XCTAssertFalse(model.supportsDisplayWake, "Classic VNC should not expose the Mac display action")
+        let connection = try XCTUnwrap(model.ssh)
+        let confirmed = try await connection.wakeLockedDisplay(username: login, isCurrent: { model.ssh === connection })
+        XCTAssertTrue(confirmed)
+        XCTAssertEqual(model.phase, .connected)
+        XCTAssertTrue(model.ssh === connection)
+    }
+
     func testScreenFallbackAndBidirectionalInput() async throws {
         try fixture()
         let model = Session(Launch(mac: mac, service: .desktop))
@@ -222,5 +239,74 @@ private final class Flood: ChannelInboundHandler, @unchecked Sendable {
             lock.withLock { count += Self.chunk }
             context.channel.writeAndFlush(SSHChannelData(type: .channel, data: .byteBuffer(bytes)), promise: nil)
         }
+    }
+}
+
+final class DisplayWakeTests: XCTestCase {
+    func testRequiresOneExplicitlyLockedConsoleForTheSameUser() throws {
+        let id = UUID()
+        let console: [String: Any] = [
+            "CGSSessionUniqueSessionUUID": id.uuidString,
+            "kCGSSessionUserNameKey": "demo",
+            "kCGSSessionOnConsoleKey": true,
+            "kCGSessionLoginDoneKey": true,
+            "CGSSessionScreenIsLocked": true
+        ]
+        func check(_ users: [[String: Any]], username: String = "demo") throws -> UUID? {
+            MacDisplayWake.lockedSession(in: try JSONSerialization.data(withJSONObject: users), username: username)
+        }
+        XCTAssertEqual(try check([console]), id)
+        XCTAssertNil(try check([]))
+        XCTAssertNil(try check([console, console]))
+        XCTAssertNil(try check([console], username: "other"))
+        XCTAssertNil(MacDisplayWake.lockedSession(in: Data("invalid".utf8), username: "demo"))
+        for key in console.keys {
+            var partial = console
+            partial[key] = nil
+            XCTAssertNil(try check([partial]), key)
+        }
+        for key in ["CGSSessionScreenIsLocked", "kCGSSessionOnConsoleKey", "kCGSessionLoginDoneKey"] {
+            for value: Any in [false, 1, "true"] as [Any] {
+                var uncertain = console
+                uncertain[key] = value
+                XCTAssertNil(try check([uncertain]), key)
+            }
+        }
+    }
+
+    @MainActor func testWakeIsBoundToOneLiveConsole() async throws {
+        let id = UUID()
+        func console(_ id: UUID) throws -> Data {
+            try JSONSerialization.data(withJSONObject: [[
+                "CGSSessionUniqueSessionUUID": id.uuidString, "kCGSSessionUserNameKey": "demo",
+                "kCGSSessionOnConsoleKey": true, "kCGSessionLoginDoneKey": true,
+                "CGSSessionScreenIsLocked": true
+            ]])
+        }
+        let initial = try console(id)
+        for final in [id, UUID()] {
+            var requests: [String] = []
+            let accepted = try await MacDisplayWake.request(username: "demo", isCurrent: { true }) { command in
+                requests.append(try command.script())
+                return requests.count == 1 ? initial : try console(final)
+            }
+            XCTAssertEqual(accepted, final == id)
+            let check = try WorkspaceCommand.consoleUsers.script()
+            XCTAssertEqual(requests, [check, "/usr/bin/caffeinate -u -t 1", check])
+        }
+        let wrongAccount = try await MacDisplayWake.request(username: "other", isCurrent: { true }) { command in
+            guard case .consoleUsers = command else { XCTFail("Unexpected wake"); return Data() }
+            return initial
+        }
+        XCTAssertFalse(wrongAccount)
+        var active = true
+        do {
+            _ = try await MacDisplayWake.request(username: "demo", isCurrent: { active }) { command in
+                guard case .consoleUsers = command else { XCTFail("Wake after disconnect"); return Data() }
+                active = false
+                return initial
+            }
+            XCTFail("Disconnected session was accepted")
+        } catch is CancellationError {}
     }
 }
