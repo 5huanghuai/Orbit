@@ -17,7 +17,8 @@ extension WatchSnapshot {
             let job = JobEvent(host: id, job: UUID(), id: UUID(), phase: .waiting, time: seen.timeIntervalSince1970)
             return WatchDevice(id: id, name: names[i], symbol: symbols[i], folder: i == 3 ? "Inference" : "Macs",
                                reading: StatusReading(checked: seen, responds: i != 2, sampled: i == 2 ? nil : seen,
-                                                      metrics: i == 2 ? nil : sample), job: i == 0 ? job : nil)
+                                                      metrics: i == 2 ? nil : sample, missedHeartbeat: i == 2 ? true : nil),
+                               job: i == 0 ? job : nil)
         }
         return .init(created: now, enabled: true, devices: results)
     }

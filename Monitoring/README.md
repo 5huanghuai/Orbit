@@ -9,7 +9,7 @@
 
 Without a collector, widgets show the last checks from Orbit. Fresh measurements come from an open Device Tools view or an already verified, minimized SSH connection when you view the device. Visible dashboard tiles use limited reachability checks. The phone never opens a separate SSH connection to every machine in a folder.
 
-**Online** means the saved service responded or a reporter checked in. **Offline** means the app could not reach that service, or a responsive collector confirmed three minutes without a heartbeat. A machine can still be powered on. **Unknown** means there has been no check. **Stale** means the last check is over three minutes old. Expired or missing readings show a dash. A successful reachability check alone cannot renew an old CPU reading. Folder averages cover only current samples, with equal weight per reporting machine.
+**Online** means the saved service responded or a reporter checked in. **Offline** means a responsive collector confirmed three minutes without a heartbeat. **Unknown** means Orbit has no conclusive reading. A blocked SSH or Screen Sharing port can leave a running computer in this state. A failed port check preserves a recent response until it expires. **Stale** means the last check is over three minutes old. Expired or missing readings show a dash. A successful reachability check alone cannot renew an old CPU reading. Folder averages cover only current samples, with equal weight per reporting machine.
 
 ## iPad and Apple Watch
 

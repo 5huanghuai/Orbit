@@ -40,6 +40,8 @@ struct StatusCatalog: Codable, Sendable {
         let key = id.uuidString
         guard let remote = feed?.reading(id, at: date) else { return readings[key] }
         guard let local = readings[key] else { return remote }
+        // A newer service timeout carries less information than a fresh report.
+        if local.presence(at: date) == .unknown, remote.presence(at: date) != .stale { return remote }
         var result = local.checked > remote.checked ? local : remote
         if result.responds {
             let sample = (local.sampled ?? .distantPast) > (remote.sampled ?? .distantPast) ? local : remote

@@ -92,7 +92,7 @@ private struct FolderPresence: View {
     private struct Probe: Hashable { let device: Mac; let enabled: Bool }
 
     var body: some View {
-        Circle().fill(active || presence == .online ? Color.green : presence == .offline ? .gray : .orange)
+        Circle().fill(active ? Color.green : presence.tint)
             .frame(width: max(4,size), height: max(4,size))
             .overlay(Circle().stroke(.white.opacity(0.83), lineWidth: 1))
             .padding(max(3,size * 0.65)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

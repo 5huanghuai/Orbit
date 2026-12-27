@@ -55,10 +55,13 @@ struct StatusReading: Codable, Equatable, Sendable {
     var responds: Bool
     var sampled: Date?
     var metrics: MachineMetrics?
+    // Older snapshots cannot distinguish a blocked port from a missed heartbeat.
+    var missedHeartbeat: Bool?
 
     func presence(at date: Date) -> Presence {
         guard (0..<Self.lifetime).contains(date.timeIntervalSince(checked)) else { return .stale }
-        return responds ? .online : .offline
+        if responds { return .online }
+        return missedHeartbeat == true ? .offline : .unknown
     }
 
     func current(at date: Date) -> MachineMetrics? {
@@ -69,8 +72,11 @@ struct StatusReading: Codable, Equatable, Sendable {
 
     mutating func mark(_ reachable: Bool, at date: Date) {
         guard checked <= date else { return }
+        // A failed port check cannot invalidate or renew a fresh response.
+        if !reachable && presence(at: date) == .online { return }
         checked = date
         responds = reachable
+        missedHeartbeat = nil
         if !reachable { sampled = nil; metrics = nil }
     }
 }

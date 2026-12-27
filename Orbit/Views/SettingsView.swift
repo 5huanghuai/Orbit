@@ -211,7 +211,7 @@ struct PersonalizationView: View {
             Section {
                 Toggle("Show online status", isOn: $online)
             } footer: {
-                Text("Green means a saved service answered. Gray means no response and amber means checking. Orbit checks visible devices once a minute while the library is open, without signing in.")
+                Text("Green means online, gray means unknown, amber means stale and red means the collector confirmed a missed heartbeat. Orbit checks visible devices once a minute while the library is open, without signing in.")
             }.orbitFormRows()
             if UIApplication.shared.supportsAlternateIcons {
                 Section {

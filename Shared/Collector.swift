@@ -112,7 +112,7 @@ struct FleetSnapshot: Codable, Sendable {
         guard let sample = devices[id.uuidString] else { return nil }
         // Only declare a missed heartbeat when a fresh collector response confirms it.
         if received.timeIntervalSince(sample.checked) >= StatusReading.lifetime {
-            return StatusReading(checked: received, responds: false)
+            return StatusReading(checked: received, responds: false, missedHeartbeat: true)
         }
         return sample
     }

@@ -59,7 +59,7 @@ struct MonitoringSettings: View {
                     Label("Live over SSH", systemImage: "waveform.path.ecg")
                         .font(.headline)
                     Text("Open a computer, tap Activity and choose Live activity over SSH. Readings refresh while Device Tools is open. No installation is needed.")
-                    Text("After three minutes without a fresh reading, usage clears. Offline means a connection check failed or the collector confirmed a missed heartbeat.")
+                    Text("Usage clears after three minutes. A blocked or unanswered port can leave the status unknown. Offline means the collector confirmed a missed heartbeat.")
                 }.font(.subheadline)
                 NavigationLink("Agent notifications") { AgentNotificationSettings() }
                 collectorSection
