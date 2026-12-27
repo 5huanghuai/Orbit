@@ -1,0 +1,141 @@
+name: Orbit
+options:
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  generateEmptyDirectories: true
+  developmentLanguage: en
+packages:
+  HarborBridge:
+    path: Packages/HarborBridge
+  rootshell-vnc:
+    path: Packages/rootshell-vnc
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm.git
+    exactVersion: 1.11.2
+  swift-nio-ssh:
+    url: https://github.com/apple/swift-nio-ssh.git
+    exactVersion: 0.15.5
+  swift-nio:
+    url: https://github.com/apple/swift-nio.git
+    from: 2.95.0
+  swift-nio-transport-services:
+    url: https://github.com/apple/swift-nio-transport-services.git
+    from: 1.26.0
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: 1.0
+    CURRENT_PROJECT_VERSION: 12
+targets:
+  Orbit:
+    type: application
+    platform: iOS
+    sources:
+      - Orbit
+      - path: Art/AppIcon.icon
+        type: file
+        buildPhase: resources
+      - path: Art/OrbitNight.icon
+        type: file
+        buildPhase: resources
+      - path: Art/OrbitLagoon.icon
+        type: file
+        buildPhase: resources
+    postCompileScripts:
+      - name: Prepare Mac icons
+        script: /bin/bash "$SRCROOT/Tools/prepare-icons.sh"
+        inputFiles:
+          - $(SRCROOT)/Tools/prepare-icons.sh
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/MacIcons
+    dependencies:
+      - package: HarborBridge
+      - target: OrbitWidget
+        embed: true
+      - package: rootshell-vnc
+        product: rootshellVNC
+      - package: rootshell-vnc
+        product: RFBTransport
+      - package: rootshell-vnc
+        product: RFBProtocol
+      - package: SwiftTerm
+      - package: swift-nio-ssh
+        product: NIOSSH
+      - package: swift-nio
+        product: NIOCore
+      - package: swift-nio-transport-services
+        product: NIOTransportServices
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.orbit.macremote
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "OrbitNight OrbitLagoon"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportsDocumentBrowser: NO
+        SUPPORTS_MACCATALYST: NO
+    info:
+      path: Orbit/Info.plist
+      properties:
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations: {}
+        NSLocalNetworkUsageDescription: Orbit uses your local network to find and connect to Macs you choose.
+        NSFaceIDUsageDescription: Unlock saved logins and protect your remote sessions.
+        CFBundleURLTypes:
+          - CFBundleURLName: app.orbit.macremote
+            CFBundleURLSchemes: [orbit]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: app.orbit.macremote.device-reference
+            UTTypeDescription: Orbit device reference
+            UTTypeConformsTo: [public.data]
+        NSBonjourServices: ["_rfb._tcp", "_ssh._tcp"]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  OrbitWidget:
+    type: app-extension
+    platform: iOS
+    sources: [OrbitWidget, Orbit/Assets.xcassets]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.orbit.macremote.widget
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+    info:
+      path: OrbitWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Orbit
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  OrbitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [OrbitTests]
+    dependencies:
+      - target: Orbit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.orbit.macremote.tests
+  OrbitUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [OrbitUITests]
+    dependencies:
+      - target: Orbit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.orbit.macremote.uitests
+schemes:
+  Orbit:
+    build:
+      targets:
+        Orbit: all
+    test:
+      targets:
+        - OrbitTests
+        - OrbitUITests

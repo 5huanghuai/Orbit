@@ -1,0 +1,67 @@
+{
+  "groups": [
+    {
+      "name": "Connection",
+      "layers": [
+        {
+          "image-name": "Lens.svg",
+          "name": "Lens",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.07
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.34
+      },
+      "specular": true
+    },
+    {
+      "name": "Near display",
+      "layers": [
+        {
+          "image-name": "Near.svg",
+          "name": "Near",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.6
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.18
+      },
+      "specular": true
+    },
+    {
+      "name": "Distant display",
+      "layers": [
+        {
+          "image-name": "Far.svg",
+          "name": "Far",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.55
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.23
+      },
+      "specular": true
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  },
+  "fill": {
+    "solid": "srgb:0.845,0.972,0.935,1.0"
+  }
+}

@@ -1,0 +1,10 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="tide" x1="0" y1="0" x2="0.72" y2="1">
+      <stop offset="0" stop-color="#00efe8"/>
+      <stop offset="0.38" stop-color="#05c9ff"/>
+      <stop offset="1" stop-color="#1248fe"/>
+    </linearGradient>
+  </defs>
+  <rect transform="matrix(1 0 -.105 1 54 0)" x="106" y="165" width="596" height="486" rx="119" fill="url(#tide)"/>
+</svg>

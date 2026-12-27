@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+ <linearGradient id="porcelain" x2=".2" y2="1">
+   <stop stop-color="#ffffff"/><stop offset=".5" stop-color="#f6f9ff"/><stop offset="1" stop-color="#ebe3ff"/>
+ </linearGradient>
+ <radialGradient id="aqua" cx=".19" cy=".12" r="1.04">
+  <stop stop-color="#31fffa"/><stop offset=".44" stop-color="#00dbff"/><stop offset=".72" stop-color="#128bff"/><stop offset="1" stop-color="#3a10dd"/>
+ </radialGradient>
+ <linearGradient id="violet" x1="1" y1=".05" x2=".1" y2=".96">
+  <stop stop-color="#fb39fd"/><stop offset=".44" stop-color="#b00aff"/><stop offset=".78" stop-color="#691af9"/><stop offset="1" stop-color="#4720d5"/>
+ </linearGradient>
+ <linearGradient id="lens" x1=".55" y1="0" x2=".45" y2="1">
+  <stop stop-color="#fff"/><stop offset=".38" stop-color="#dcfcff"/><stop offset="1" stop-color="#77d4ff"/>
+ </linearGradient>
+ <linearGradient id="rim" x1=".5" x2=".5" y2="1"><stop stop-color="white"/><stop offset=".18" stop-color="white" stop-opacity=".28"/><stop offset=".71" stop-color="#a287ff" stop-opacity=".16"/><stop offset="1" stop-color="#321d99" stop-opacity=".7"/></linearGradient>
+ <filter id="soft" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="34"/></filter>
+ <filter id="tight" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="11"/></filter>
+ <rect id="pane" width="601" height="490" rx="120" ry="120"/>
+</defs>
+<rect width="1024" height="1024" fill="url(#porcelain)"/>
+<g transform="translate(512 512) skewX(-6) translate(-512 -512)">
+ <g filter="url(#soft)">
+  <use href="#pane" x="102" y="187" fill="#1d53ba" opacity=".26"/>
+  <use href="#pane" x="326" y="413" fill="#5715b2" opacity=".41"/>
+ </g>
+ <use href="#pane" x="104" y="172" filter="url(#tight)" fill="#231d82" opacity=".36"/>
+ <use href="#pane" x="104" y="163" fill="#1538d1"/>
+ <use href="#pane" x="104" y="160" fill="url(#aqua)" stroke="#3478ef" stroke-width="3"/>
+ <use href="#pane" x="104" y="160" fill="none" stroke="url(#rim)" stroke-width="7"/>
+ <path d="M109 310V280A115 115 0 0 1 224 165H585A115 115 0 0 1 700 278" stroke="white" stroke-width="4" opacity=".9" fill="none"/>
+ <path d="M113 292A112 112 0 0 1 234 169H572A112 112 0 0 1 696 278C498 242 300 268 113 387Z" fill="white" opacity=".12"/>
+ <use href="#pane" x="319" y="387" filter="url(#tight)" fill="#3a0965" opacity=".5"/>
+ <use href="#pane" x="319" y="379" fill="#4115a5"/>
+ <use href="#pane" x="319" y="374" fill="url(#violet)" stroke="#7533d0" stroke-width="3"/>
+ <path d="M319 650V494A120 120 0 0 1 439 374H705V530A120 120 0 0 1 585 650Z" fill="url(#lens)"/>
+ <path d="M319 650H585A120 120 0 0 0 705 530V374" stroke="#fff" stroke-width="6" fill="none" opacity=".82"/>
+ <use href="#pane" x="319" y="374" fill="none" stroke="url(#rim)" stroke-width="7"/>
+ <path d="M324 736V494A115 115 0 0 1 439 379H800A115 115 0 0 1 915 493" stroke="white" stroke-width="4" opacity=".85" fill="none"/>
+ <path d="M329 593V494A110 110 0 0 1 439 383H800A110 110 0 0 1 911 493V518Q615 447 329 593" fill="#fff" opacity=".15"/>
+</g></svg>

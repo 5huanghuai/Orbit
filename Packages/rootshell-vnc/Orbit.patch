@@ -1,0 +1,332 @@
+--- a/Sources/rootshellVNC/Views/RemoteDesktopView.swift
++++ b/Sources/rootshellVNC/Views/RemoteDesktopView.swift
+@@ -7,2 +7,12 @@
+ #endif
++
++extension VNCSession {
++    public func desktopLayout(in size: CGSize, fill: Bool) -> (scale: CGFloat, size: CGSize) {
++        let source = presentedFramebufferSize
++        var viewport = RemoteViewportState()
++        viewport.sizeDesktop(fill: fill, viewSize: size, framebufferSize: source)
++        let frame = viewport.displayedFrame(viewSize: size, framebufferSize: source)
++        return (viewport.scale, frame?.size ?? .zero)
++    }
++}
+
+@@ -67,2 +77,20 @@
+     @State private var viewport = RemoteViewportState()
++    private var fillsDesktop: Bool?
++    private var resetGeneration: UInt = 0
++    private var requestFit: (() -> Void)?
++    private struct DisplayBounds: Equatable {
++        let view: CGSize
++        let display: CGSize
++        let origin: CGPoint
++        let fill: Bool?
++        let reset: UInt
++    }
++
++    public func fillsDesktop(_ enabled: Bool, reset: UInt = 0, onFit: (() -> Void)? = nil) -> Self {
++        var copy = self
++        copy.fillsDesktop = enabled
++        copy.resetGeneration = reset
++        copy.requestFit = onFit
++        return copy
++    }
+     /// Height at the bottom that a docked HUD bar keeps clear of the fitted screen.
+@@ -105,2 +133,3 @@
+     private var hidesHUD = false
++    private var hidesHUDWhenTyping = false
+     /// With two video displays, show only this one (0 or 1). Nil shows all.
+@@ -126,2 +155,11 @@
+     private let touchGestures: RemoteTouchGestureConfiguration
++    private var hostInput: (@MainActor (RemoteInputGesture) -> Bool)?
++    private var dedicatedTrackpad = false
++
++    public func onRemoteGesture(trackpadOnly: Bool = false, _ action: @escaping @MainActor (RemoteInputGesture) -> Bool) -> Self {
++        var copy = self
++        copy.hostInput = action
++        copy.dedicatedTrackpad = trackpadOnly
++        return copy
++    }
+
+@@ -150,2 +188,3 @@
+         touchGestures: RemoteTouchGestureConfiguration = .standard,
++        commandPlatform: RemoteCommandPlatform? = nil,
+         onSharedClipboardUserChange: (@MainActor (Bool) -> Void)? = nil,
+@@ -188,2 +227,5 @@
+                 session.serverUsesAppleModifierConvention
++            },
++            commandPlatform: { [session] in
++                commandPlatform ?? (session.serverUsesAppleModifierConvention ? .mac : .other)
+             })
+@@ -209,5 +251,6 @@
+     /// Off by default.
+-    public func hidesHUD(_ hidden: Bool) -> Self {
++    public func hidesHUD(_ hidden: Bool, whenTyping: Bool = false) -> Self {
+         var copy = self
+         copy.hidesHUD = hidden
++        copy.hidesHUDWhenTyping = whenTyping
+         return copy
+@@ -296,3 +339,8 @@
+     #if canImport(UIKit)
+-    private var showsHUD: Bool { !hidesHUD && !hudPlacement.isHidden }
++    private var showsHUD: Bool {
++        // Floating and hardware keyboards still need the HUD.
++        if hidesHUDWhenTyping, keyboardActive, let bar = keyboardCapture.inputViews.accessory,
++           keyboardViewportMetrics.keyboardInset > bar.bounds.height + 48 { return false }
++        return !hidesHUD && !hudPlacement.isHidden
++    }
+
+@@ -397,2 +445,8 @@
+                     Text(String(localized: "The password will be typed into the remote computer. Type Password Only skips Return so you can submit it yourself.", bundle: .module))
++                }
++                .onChange(of: DisplayBounds(view: contentSize, display: framebufferSize,
++                                            origin: framebufferOrigin, fill: fillsDesktop, reset: resetGeneration),
++                          initial: true) { _, current in
++                    guard let fill = current.fill else { return }
++                    viewport.sizeDesktop(fill: fill, viewSize: current.view, framebufferSize: current.display)
+                 }
+@@ -614,2 +668,4 @@
+             touchGestures: touchGestures,
++            hostInput: hostInput,
++            dedicatedTrackpad: dedicatedTrackpad,
+             keyboardActive: $keyboardActive,
+@@ -796,3 +852,6 @@
+             hostProvidesKeyboardButton: hudAccessory?.providesKeyboardButton ?? false,
+-            viewport: $viewport,
++            viewport: Binding(get: { viewport }, set: { value in
++                viewport = value
++                if value.isIdentity { requestFit?() }
++            }),
+             viewportPanningMode: $viewportPanningMode,
+--- a/Sources/rootshellVNC/Views/RemoteInteractionView.swift
++++ b/Sources/rootshellVNC/Views/RemoteInteractionView.swift
+@@ -23,2 +23,4 @@
+     let touchGestures: RemoteTouchGestureConfiguration
++    var hostInput: (@MainActor (RemoteInputGesture) -> Bool)? = nil
++    var dedicatedTrackpad = false
+     @Binding var keyboardActive: Bool
+@@ -84,2 +86,4 @@
+         context.coordinator.parent = self
++        uiView.hostInput = hostInput
++        uiView.dedicatedTrackpad = dedicatedTrackpad
+         uiView.sendsPinchToRemoteApp = sendsPinchToRemoteApp
+@@ -230,2 +234,3 @@
+     private var touchGestures = RemoteTouchGestureConfiguration.standard
++    var hostInput: (@MainActor (RemoteInputGesture) -> Bool)?
+     private var swipeTracker = MultiFingerSwipeTracker()
+@@ -1258,2 +1263,36 @@
+
++    var dedicatedTrackpad = false {
++        didSet {
++            guard oldValue != dedicatedTrackpad else { return }
++            isAccessibilityElement = dedicatedTrackpad
++            accessibilityIdentifier = dedicatedTrackpad ? "remoteInputSurface" : nil
++            accessibilityLabel = dedicatedTrackpad ? "Remote trackpad" : nil
++            accessibilityCustomActions = dedicatedTrackpad ? [
++                UIAccessibilityCustomAction(name: "Right Click") { [weak self] _ in self?.accessibilityClick(.right) ?? false },
++                UIAccessibilityCustomAction(name: "Middle Click") { [weak self] _ in self?.accessibilityClick(.middle) ?? false }
++            ] : nil
++        }
++    }
++
++    override var accessibilityFrame: CGRect {
++        get {
++            guard dedicatedTrackpad, pointerMode == .trackpad, bounds.width > 0, bounds.height > 0 else { return super.accessibilityFrame }
++            let pad = bounds.insetBy(dx: bounds.width * 0.18, dy: bounds.height * 0.28)
++            return UIAccessibility.convertToScreenCoordinates(pad, in: self)
++        }
++        set { super.accessibilityFrame = newValue }
++    }
++
++    override func accessibilityActivate() -> Bool { accessibilityClick(.left) }
++
++    fileprivate func accessibilityClick(_ button: RemotePointerButton) -> Bool {
++        guard dedicatedTrackpad, window?.isKeyWindow == true, window?.windowScene?.activationState == .foregroundActive,
++              isUserInteractionEnabled, keyboardCapture.isCaptured,
++              !pointerDragActive, !touchHoldDragActive, trackpadDragLock?.isHeld != true else { return false }
++        let target = pointerMode == .trackpad ? trackpadWirePoint() : lastKnownFramebufferPoint
++        guard let target else { return false }
++        clickWithPointerModifiers { touchHandler.handleClick(button, x: target.x, y: target.y) }
++        return true
++    }
++
+     override func layoutSubviews() {
+@@ -4177,6 +4216,10 @@
+     private func performSwipe(_ direction: RemoteSwipeDirection?) {
+-        guard let direction,
+-              let command = touchGestures.action(for: direction).command else { return }
+-        fireDragEngageFeedback()
+-        keyboardHandler.handleRemoteCommand(command)
++        guard let direction else { return }
++        let action = touchGestures.action(for: direction)
++        if action == .host {
++            if hostInput?(direction.inputGesture) == true { fireDragEngageFeedback() }
++        } else if let command = action.command {
++            fireDragEngageFeedback()
++            keyboardHandler.handleRemoteCommand(command)
++        }
+     }
+@@ -5214,2 +5257,18 @@
+
++    private var acceptsPencilShortcut: Bool {
++        !pointerDragActive && !touchHoldDragActive && !isHidden && isUserInteractionEnabled &&
++            keyboardCapture.isCaptured && window?.isKeyWindow == true &&
++            window?.windowScene?.activationState == .foregroundActive
++    }
++
++    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
++        guard acceptsPencilShortcut, squeeze.phase == .ended,
++              UIPencilInteraction.preferredSqueezeAction != .ignore,
++              UIPencilInteraction.preferredSqueezeAction != .runSystemShortcut else { return }
++        if let location = squeeze.hoverPose?.location {
++            guard bounds.contains(location) else { return }
++        } else if !isFirstResponder && Self.lastPencilContactView !== self { return }
++        _ = hostInput?(.pencilSqueeze)
++    }
++
+     func pencilInteraction(
+@@ -5219,3 +5278,4 @@
+         guard UIPencilInteraction.preferredTapAction != .ignore,
+-              !pointerDragActive else { return }
++              UIPencilInteraction.preferredTapAction != .runSystemShortcut,
++              acceptsPencilShortcut else { return }
+         if let hoverLocation = tap.hoverPose?.location {
+@@ -5226,2 +5286,3 @@
+                   let point = framebufferPoint(for: hoverLocation) else { return }
++            if hostInput?(.pencilDoubleTap) == true { return }
+             clickWithPointerModifiers {
+@@ -5236,2 +5297,3 @@
+               let point = lastPencilFramebufferPoint else { return }
++        if hostInput?(.pencilDoubleTap) == true { return }
+         clickWithPointerModifiers {
+--- a/Sources/rootshellVNC/Views/RemoteTouchGestures.swift
++++ b/Sources/rootshellVNC/Views/RemoteTouchGestures.swift
+@@ -18,2 +18,6 @@
+
++public enum RemoteInputGesture: String, Sendable, CaseIterable {
++    case swipeUp, swipeDown, swipeLeft, swipeRight, pencilDoubleTap, pencilSqueeze
++}
++
+ /// What a three-finger swipe sends to the remote computer.
+@@ -21,2 +25,3 @@
+     case none
++    case host
+     case missionControl
+@@ -28,3 +33,3 @@
+         switch self {
+-        case .none: nil
++        case .none, .host: nil
+         case .missionControl: .missionControl
+@@ -39,2 +44,11 @@
+     case up, down, left, right
++
++    var inputGesture: RemoteInputGesture {
++        switch self {
++        case .up: .swipeUp
++        case .down: .swipeDown
++        case .left: .swipeLeft
++        case .right: .swipeRight
++        }
++    }
+ }
+@@ -180 +194,12 @@
+ }
++
++public struct RemoteSwipeRecognizer: Sendable {
++    private var stroke = MultiFingerSwipeTracker()
++    public init() {}
++    public mutating func reset() { stroke.reset() }
++    public mutating func sample(translation: CGPoint, endingVelocity: CGPoint? = nil) -> RemoteInputGesture? {
++        if let direction = stroke.update(translation: translation) { return direction.inputGesture }
++        guard let velocity = endingVelocity else { return nil }
++        return stroke.end(translation: translation, velocity: velocity)?.inputGesture
++    }
++}
+--- a/Sources/rootshellVNC/Views/RemoteViewportState.swift
++++ b/Sources/rootshellVNC/Views/RemoteViewportState.swift
+@@ -22,2 +22,23 @@
+
++    private var constrainedScale: CGFloat?
++
++    mutating func sizeDesktop(fill: Bool, viewSize: CGSize, framebufferSize: CGSize) {
++        guard viewSize.width > 1, viewSize.height > 1,
++              framebufferSize.width > 1, framebufferSize.height > 1 else { return }
++        let fit = Self.fitScale(content: framebufferSize, into: viewSize)
++        let x = viewSize.width / (framebufferSize.width * fit.width)
++        let y = viewSize.height / (framebufferSize.height * fit.height)
++        scale = fill ? max(1, x, y) : 1
++        constrainedScale = scale
++        offset = .zero
++    }
++
++    private func panLimits(frame: CGRect, viewSize: CGSize) -> CGSize {
++        guard constrainedScale != nil else {
++            return CGSize(width: frame.width / 2, height: frame.height / 2)
++        }
++        return CGSize(width: max(0, frame.width - viewSize.width) / 2,
++                      height: max(0, frame.height - viewSize.height) / 2)
++    }
++
+     var isIdentity: Bool {
+@@ -27,2 +48,3 @@
+     mutating func reset() {
++        if constrainedScale != nil { constrainedScale = 1 }
+         scale = Self.minimumScale
+@@ -41,10 +63,7 @@
+         let oldScale = scale
+-        let newScale = min(
+-            Self.maximumScale,
+-            max(Self.minimumScale, oldScale * factor))
+-        // Matching UIScrollView's minimum-zoom behavior, pinching inward at
+-        // the fitted scale restores the canonical centered viewport. This
+-        // also gives a panned-but-unzoomed desktop an immediate natural reset.
+-        if newScale == Self.minimumScale, factor < 1 {
+-            reset()
++        let minimum = constrainedScale ?? Self.minimumScale
++        let newScale = max(minimum, min(Self.maximumScale, oldScale * factor))
++        if newScale == minimum, factor < 1 {
++            scale = minimum
++            offset = .zero
+             return
+@@ -96,2 +115,3 @@
+             length: viewSize.height)
++        let limit = panLimits(frame: frame, viewSize: viewSize)
+         return CGSize(
+@@ -100,4 +120,4 @@
+                 elapsedTime: elapsedTime,
+-                leadingTravel: max(0, frame.width / 2 - offset.width),
+-                trailingTravel: max(0, frame.width / 2 + offset.width)),
++                leadingTravel: max(0, limit.width - offset.width),
++                trailingTravel: max(0, limit.width + offset.width)),
+             height: Self.boundedEdgeTranslation(
+@@ -105,4 +125,4 @@
+                 elapsedTime: elapsedTime,
+-                leadingTravel: max(0, frame.height / 2 - offset.height),
+-                trailingTravel: max(0, frame.height / 2 + offset.height)))
++                leadingTravel: max(0, limit.height - offset.height),
++                trailingTravel: max(0, limit.height + offset.height)))
+     }
+@@ -128,5 +148,6 @@
+             1, max(0, pointerLocation.y / viewSize.height))
++        let limit = panLimits(frame: frame, viewSize: viewSize)
+         return CGSize(
+-            width: frame.width * (0.5 - horizontalFraction) - offset.width,
+-            height: frame.height * (0.5 - verticalFraction) - offset.height)
++            width: limit.width * (1 - 2 * horizontalFraction) - offset.width,
++            height: limit.height * (1 - 2 * verticalFraction) - offset.height)
+     }
+@@ -175,9 +196,5 @@
+
+-        // Keep the desktop from disappearing completely while allowing a
+-        // generous working margin around every edge. At the limit, the edge
+-        // being moved inward may reach the viewport center, but not cross it.
+-        let horizontalLimit = frame.width / 2
+-        let verticalLimit = frame.height / 2
+-        offset.width = min(horizontalLimit, max(-horizontalLimit, offset.width))
+-        offset.height = min(verticalLimit, max(-verticalLimit, offset.height))
++        let limit = panLimits(frame: frame, viewSize: viewSize)
++        offset.width = min(limit.width, max(-limit.width, offset.width))
++        offset.height = min(limit.height, max(-limit.height, offset.height))
+     }
