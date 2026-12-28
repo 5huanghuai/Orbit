@@ -17,13 +17,13 @@ concurrency:
 jobs:
   build:
     name: Build Orbit (unsigned) on macOS runner
-    # macOS arm64 hosted runners are capacity-constrained: the xcode-27 attempt and
-    # the macos-26 attempt (run 52298492125) both sat queued for 15 min and were
-    # cancelled ("job was not acquired by Runner of type hosted ... capacity
-    # constraints"). macos-26-intel is a free standard hosted label for public
-    # repos (Intel x64, 4 CPU / 14 GB) and runs Xcode 26.x. The selection step
-    # still prefers Xcode 27.x if the image ever ships it.
-    runs-on: macos-26-intel
+    # Upstream README says Orbit was tested with Xcode 27.3. Building on the
+    # Intel image (Xcode 26.6) fails in SwiftUI type checking because Xcode 27's
+    # ContentBuilder is what makes SSHWorkspacesView.body tractable, so the
+    # build needs the xcode-27 image. Arm64 macOS runners can queue for a long
+    # time under capacity constraints; the job is retried by re-running the
+    # workflow if GitHub fails to acquire a runner within 15 minutes.
+    runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - name: Checkout
