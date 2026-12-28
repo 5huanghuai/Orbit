@@ -146,6 +146,7 @@ extension OrbitUITests {
         app.buttons["terminalTab"].tap()
         XCTAssertTrue(app.buttons["Appearance"].waitForExistence(timeout: 4))
         app.buttons["Appearance"].tap()
+        revealEditorField(app.buttons["Ember"])
         XCTAssertTrue(app.buttons["Ember"].waitForExistence(timeout: 4))
         app.buttons["Ember"].tap()
         app.buttons["Done"].tap()
