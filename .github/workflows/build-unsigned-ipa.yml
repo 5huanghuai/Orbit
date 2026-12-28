@@ -17,11 +17,13 @@ concurrency:
 jobs:
   build:
     name: Build Orbit (unsigned) on macOS runner
-    # macos-26 (arm64) is the standard hosted image available to public repos.
-    # First attempt on the xcode-27 label sat queued for 15 min and was cancelled
-    # ("job was not acquired by Runner of type hosted"), so use macos-26 and pick
-    # Xcode 27.x when present, otherwise its default Xcode (26.6).
-    runs-on: macos-26
+    # macOS arm64 hosted runners are capacity-constrained: the xcode-27 attempt and
+    # the macos-26 attempt (run 52298492125) both sat queued for 15 min and were
+    # cancelled ("job was not acquired by Runner of type hosted ... capacity
+    # constraints"). macos-26-intel is a free standard hosted label for public
+    # repos (Intel x64, 4 CPU / 14 GB) and runs Xcode 26.x. The selection step
+    # still prefers Xcode 27.x if the image ever ships it.
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - name: Checkout
