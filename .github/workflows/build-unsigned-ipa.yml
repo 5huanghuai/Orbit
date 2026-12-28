@@ -1,0 +1,193 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-unsigned-ipa.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orbit-unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Orbit (unsigned) on macOS runner
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Select Xcode and record toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "== Runner =="
+          sw_vers
+          uname -m
+          echo "== Installed Xcode bundles =="
+          ls -d /Applications/Xcode*.app || true
+          XCODE_APP=""
+          for candidate in /Applications/Xcode_27.3.app /Applications/Xcode_27.3.0.app; do
+            if [ -d "$candidate" ]; then XCODE_APP="$candidate"; break; fi
+          done
+          if [ -z "$XCODE_APP" ]; then
+            XCODE_APP="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1 || true)"
+          fi
+          if [ -n "$XCODE_APP" ]; then
+            echo "Selecting $XCODE_APP"
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          else
+            echo "Using default developer dir: $(xcode-select -p)"
+          fi
+          {
+            echo "selected_developer_dir=$(xcode-select -p)"
+            xcodebuild -version
+            swift --version
+          } | tee xcodebuild-version.txt
+          xcodebuild -showsdks | tee sdk-list.txt
+
+      - name: Verify checkout revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD | tee commit.txt
+          git log -1 --format='%H %ci %s' | tee commit.txt
+
+      - name: Prepare dependencies (Tools/setup.py)
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 --version
+          python3 Tools/setup.py 2>&1 | tee setup.log
+
+      - name: Resolve Swift packages
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild -resolvePackageDependencies \
+            -project Orbit.xcodeproj \
+            -scheme Orbit \
+            -skipPackagePluginValidation \
+            -skipMacroValidation 2>&1 | tee resolve.log
+
+      - name: Build Orbit for iphoneos (unsigned)
+        id: build
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Orbit.xcodeproj \
+            -scheme Orbit \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            build 2>&1 | tee build.log
+
+      - name: Package unsigned IPA
+        id: package
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/Orbit.app"
+          if [ ! -d "$APP" ]; then
+            echo "::error::Build succeeded but $APP is missing"
+            find build/Build/Products -maxdepth 3 -name '*.app' -print || true
+            exit 1
+          fi
+          rm -rf Payload dist
+          mkdir -p Payload dist
+          cp -R "$APP" Payload/Orbit.app
+          ls -la Payload/Orbit.app | tee dist/app-contents.txt
+          echo "== PlugIns ==" | tee -a dist/app-contents.txt
+          ls -la Payload/Orbit.app/PlugIns 2>&1 | tee -a dist/app-contents.txt || true
+          echo "== Watch ==" | tee -a dist/app-contents.txt
+          ls -la Payload/Orbit.app/Watch 2>&1 | tee -a dist/app-contents.txt || true
+          echo "== Binary architectures ==" | tee dist/app-arch.txt
+          lipo -info Payload/Orbit.app/Orbit | tee -a dist/app-arch.txt
+          file Payload/Orbit.app/Orbit | tee -a dist/app-arch.txt
+          echo "== Info.plist summary ==" | tee dist/info-plist-summary.txt
+          for key in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion MinimumOSVersion DTPlatformName DTPlatformVersion DTSDKName; do
+            value="$(/usr/libexec/PlistBuddy -c "Print :$key" Payload/Orbit.app/Info.plist 2>/dev/null || echo '<absent>')"
+            echo "$key=$value" | tee -a dist/info-plist-summary.txt
+          done
+          echo "== Code signature status (expected: not signed) ==" | tee dist/codesign-status.txt
+          (codesign -dv --verbose=4 Payload/Orbit.app 2>&1 || true) | tee -a dist/codesign-status.txt
+          (codesign -d --entitlements :- Payload/Orbit.app 2>&1 || true) | tee -a dist/codesign-entitlements.txt
+          echo "== Zip IPA =="
+          zip -qry dist/Orbit-unsigned.ipa Payload
+          echo "== IPA unzip test ==" | tee dist/ipa-listing.txt
+          unzip -t dist/Orbit-unsigned.ipa | tail -3 | tee -a dist/ipa-listing.txt
+          unzip -l dist/Orbit-unsigned.ipa | head -60 | tee -a dist/ipa-listing.txt
+          IPA_SIZE="$(stat -f%z dist/Orbit-unsigned.ipa)"
+          IPA_SHA256="$(shasum -a 256 dist/Orbit-unsigned.ipa | awk '{print $1}')"
+          echo "$IPA_SHA256  Orbit-unsigned.ipa" | tee dist/Orbit-unsigned.ipa.sha256
+          {
+            echo "repository=${GITHUB_REPOSITORY}"
+            echo "fork_url=https://github.com/${GITHUB_REPOSITORY}"
+            echo "upstream_url=https://github.com/ashhart/Orbit"
+            echo "commit=$(git rev-parse HEAD)"
+            echo "commit_subject=$(git log -1 --format='%ci %s')"
+            echo "run_id=${GITHUB_RUN_ID}"
+            echo "run_attempt=${GITHUB_RUN_ATTEMPT}"
+            echo "run_url=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "workflow_ref=${GITHUB_WORKFLOW_REF}"
+            echo "runner_image=${ImageOS:-unknown} (${ImageVersion:-unknown})"
+            echo "runner_os=${RUNNER_OS} ${RUNNER_ARCH}"
+            echo "xcode_version=$(xcodebuild -version | tr '\n' ' ')"
+            echo "swift_version=$(swift --version 2>&1 | head -1)"
+            echo "ipa_name=Orbit-unsigned.ipa"
+            echo "ipa_size_bytes=${IPA_SIZE}"
+            echo "ipa_sha256=${IPA_SHA256}"
+            echo "signed=no (CODE_SIGNING_ALLOWED=NO)"
+          } | tee dist/BUILD_INFO.txt
+          cp xcodebuild-version.txt sdk-list.txt commit.txt dist/
+          tail -n 80 build.log > dist/build-log-tail.txt
+          echo "PACKAGED size=${IPA_SIZE} sha256=${IPA_SHA256}"
+
+      - name: Upload unsigned IPA artifact
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Orbit-unsigned-ipa
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Collect failure diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          mkdir -p failure
+          for f in build.log resolve.log setup.log xcodebuild-version.txt sdk-list.txt; do
+            if [ -f "$f" ]; then
+              echo "== $f: error lines ==" >> failure/error-summary.txt
+              grep -n -E "error:|fatal error:|\*\* BUILD FAILED \*\*|The following build commands failed|FAILED|Command .* failed" "$f" | head -120 >> failure/error-summary.txt || true
+              echo "== $f: tail ==" >> failure/error-summary.txt
+              tail -n 120 "$f" >> failure/error-summary.txt
+            fi
+          done
+          cat failure/error-summary.txt || true
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: orbit-build-failure-logs
+          path: failure/error-summary.txt
+          if-no-files-found: ignore
+          retention-days: 14
