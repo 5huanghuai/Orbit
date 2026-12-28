@@ -30,7 +30,7 @@ Start a build on your Mac, check its output on your phone and save the result to
 
 ## Build Orbit
 
-You need a Mac with Xcode 26 or later, Git and Python 3. Orbit targets iOS and iPadOS 18 or later. Run these commands from the root of your checkout.
+You need a Mac with Xcode, Git and Python 3. Orbit targets iOS and iPadOS 18 or later and was tested with Xcode 27.3. Run these commands from the root of your checkout.
 
 ```sh
 python3 Tools/setup.py

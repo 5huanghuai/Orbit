@@ -240,6 +240,7 @@ struct MacEditor: View {
         .scrollDismissesKeyboard(.interactively)
         .scrollContentBackground(.hidden).background { OrbitBackdrop(quiet: true) }
         .navigationTitle(existing ? "Edit Computer" : "Add a Computer")
+        .modifier(PinnedToolbar())
         .toolbar {
             if editingPort != nil {
                 ToolbarItemGroup(placement: .keyboard) {
