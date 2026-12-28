@@ -8,7 +8,7 @@
   <a href="Docs/Guide.md">User guide</a>
 </p>
 
-**Orbit** is a native iPhone and iPad app for screen sharing, SSH and file transfers. Save a computer once with both its local address and its Tailscale address. At home, connect over Wi-Fi. Away from home, open the same tile over your tailnet. The Apple Watch companion lets you swipe between recent device readings.
+**Orbit** is a native iPhone and iPad app for screen sharing, SSH and file transfers with Macs and Linux computers. Save a computer once with both its local address and its Tailscale address. At home, connect over Wi-Fi. Away from home, open the same tile over your tailnet. The Apple Watch companion lets you swipe between recent device readings.
 
 ## Pick up where you left off
 
@@ -30,7 +30,7 @@ Start a build on your Mac, check its output on your phone and save the result to
 
 ## Build Orbit
 
-You need a Mac with Xcode, Git and Python 3. Orbit targets iOS and iPadOS 18 or later. Run these commands from the root of your checkout.
+You need a Mac with Xcode 26 or later, Git and Python 3. Orbit targets iOS and iPadOS 18 or later. Run these commands from the root of your checkout.
 
 ```sh
 python3 Tools/setup.py
@@ -39,15 +39,17 @@ open Orbit.xcodeproj
 
 Setup restores the [pinned VNC package](Packages/rootshell-vnc/UPSTREAM), applies [Orbit's changes](Packages/rootshell-vnc/Orbit.patch) and renders missing [device illustrations](Art/Illustrations) locally. It preserves existing artwork.
 
+The project pins [SwiftTerm 1.99.6](https://github.com/migueldeicaza/SwiftTerm/releases/tag/v1.99.6). If Xcode asks about `SwiftTermBuildInfoPlugin`, review it before enabling it. It generates the terminal’s build information and terminfo table.
+
 Select **Orbit** in Xcode for iPhone or iPad, or **OrbitWatch** for a paired Watch simulator. Install the watchOS SDK for the embedded companion, which targets watchOS 11 or later. For a physical device, choose your development team for **Orbit**, **OrbitWidget** and **OrbitWatch**. If you change the app bundle identifier, update the widget and watch identifiers, the Watch companion identifier and the shared widget Keychain group together.
 
 ## Connect a computer
 
-1. On your Mac, open **System Settings → General → Sharing**. Enable **Remote Login** for your account. For desktop control, also enable **Screen Sharing**.
-2. In Orbit, choose **+ → Find Nearby** or **New Connection**. Enter the account's short name and at least one address. If you use Tailscale, you can add its address to the same connection.
-3. Tap the computer and choose **SSH**, **Screen Sharing** or **Files**. Compare the first SSH fingerprint with the one on your Mac before accepting it. The [setup guide](Docs/Guide.md#ssh-terminal) shows how to check it.
+1. On a Mac, enable **Remote Login** in **System Settings → General → Sharing**. For desktop control, also enable **Screen Sharing**. On Linux, make sure your account has SSH access.
+2. In Orbit, tap **Add a Computer** or **+ → New Connection**. Under **System**, choose **macOS** or **Linux**. Enter your username and a local or Tailscale address, then tap **Save**.
+3. Tap the computer and choose **SSH** or **Files**. Compare the first SSH fingerprint with the one on the host before accepting it. The [setup guide](Docs/Guide.md#ssh-terminal) shows how to check it.
 
-For Linux and DGX Spark machines, start with SSH. [Device Tools](Docs/Tailscale.md#set-up-a-spark) can guide you through setting up a private desktop on supported Debian and Ubuntu hosts.
+Linux profiles start with Screen Sharing off. You can enable VNC over SSH or use [Device Tools](Docs/Tailscale.md#set-up-a-spark) to set up a private desktop on supported Debian and Ubuntu hosts.
 
 ### Connections and privacy
 
@@ -60,3 +62,9 @@ Saving credentials is optional. Orbit stores saved logins and device keys in the
 The screenshots use simulator sessions and sample computers. The phone mockups show Orbit's actual interface. [Artwork preparation](Tools/prepare-icons.sh) uses icons available on the build Mac. Review artwork permissions before distributing a compiled app.
 
 [Keyboard shortcuts](Docs/Keyboard.md) · [Test instructions](Docs/Guide.md#development) · [HarborBridge](Packages/HarborBridge/README.md) · [Third-party notices](Orbit/Acknowledgments.txt)
+
+## License
+
+Orbit is free under the [MIT License](LICENSE). You can build it for your own devices, use it at work, keep a private copy, change bundle identifiers or dependencies, and remove the widget or Watch app. You can also distribute or sell your version. Include the copyright and permission notices in copies or substantial portions of the software.
+
+[Third-party software](Orbit/Acknowledgments.txt) and artwork supplied by others retain their own terms.
