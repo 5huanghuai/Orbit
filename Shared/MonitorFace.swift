@@ -256,7 +256,9 @@ extension StatusSummary {
         for (index, device) in devices.enumerated() {
             let values = MachineMetrics(cpu: index == 0 ? 21 : 58, ram: 24 << 30, memory: 64 << 30,
                                         disk: 375_000_000_000, capacity: 1_000_000_000_000, source: "AC", uptime: 256500)
-            catalog.readings[device.id.uuidString] = .init(checked: now, responds: index != 2, sampled: now, metrics: values)
+            catalog.readings[device.id.uuidString] = index == 2
+                ? StatusReading(checked: now, responds: false, missedHeartbeat: true)
+                : StatusReading(checked: now, responds: true, sampled: now, metrics: values)
         }
         return .init(target: folder ? group : devices[0], catalog: catalog, feed: nil, date: now)
     }

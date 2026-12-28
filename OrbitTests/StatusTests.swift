@@ -30,6 +30,15 @@ import SwiftUI
         XCTAssertEqual(next.reading(host, at: later)?.presence(at: later), .offline)
         XCTAssertNil(next.reading(host, at: later)?.current(at: later))
         XCTAssertThrowsError(try FleetSnapshot.decode(delta, id: UUID(), previous: initial, date: later))
+
+        let retry = clock.addingTimeInterval(30)
+        let miss = StatusReading(checked: retry, responds: false)
+        let catalog = StatusCatalog(readings: [host.uuidString: miss, other.uuidString: miss])
+        XCTAssertEqual(catalog.reading(host, feed: initial, at: retry), active)
+        XCTAssertEqual(catalog.reading(other, feed: initial, at: retry)?.presence(at: retry), .offline)
+        let expiry = clock.addingTimeInterval(180)
+        XCTAssertEqual(catalog.reading(host, feed: initial, at: expiry), miss)
+        XCTAssertEqual(catalog.reading(other, feed: initial, at: expiry), miss)
     }
 
     func testRejectBadDataAndUnsafeAddresses() throws {
@@ -77,6 +86,29 @@ import SwiftUI
         XCTAssertFalse(String(decoding: try JSONEncoder().encode(center.catalog), as: UTF8.self).contains(device.local))
     }
 
+    func testUnansweredServiceDoesNotMeanOffline() throws {
+        let center = StatusCenter(persistent: false)
+        let host = Mac(name: "Studio", local: "studio.example")
+        center.update(macs: [host], folders: [], enabled: true)
+        center.mark(host, responding: false, date: clock)
+        XCTAssertEqual(center.reading(host.id, at: clock)?.presence(at: clock), .unknown)
+
+        let later = clock.addingTimeInterval(60)
+        center.record(sample, for: host, date: later)
+        let retry = later.addingTimeInterval(60)
+        center.mark(host, responding: false, date: retry)
+        let reading = try XCTUnwrap(center.reading(host.id, at: retry))
+        XCTAssertEqual(reading.presence(at: retry), .online)
+        XCTAssertEqual(reading.current(at: retry), sample)
+        XCTAssertEqual(reading.presence(at: later.addingTimeInterval(180)), .stale)
+    }
+
+    func testLegacyNegativeReadingIsInconclusive() throws {
+        let data = Data(#"{"checked":0,"responds":false}"#.utf8)
+        let reading = try JSONDecoder().decode(StatusReading.self, from: data)
+        XCTAssertEqual(reading.presence(at: reading.checked), .unknown)
+    }
+
     func testFreshProbeDoesNotRenewOldUsage() throws {
         var item = StatusReading(checked: clock, responds: true, sampled: clock, metrics: sample)
         let now = clock.addingTimeInterval(190)
@@ -86,6 +118,11 @@ import SwiftUI
         item.mark(false, at: clock)
         XCTAssertEqual(item.presence(at: now), .online)
         item.mark(false, at: now)
+        XCTAssertEqual(item.presence(at: now), .online)
+        XCTAssertNil(item.current(at: now))
+        let expiry = now.addingTimeInterval(180)
+        item.mark(false, at: expiry)
+        XCTAssertEqual(item.presence(at: expiry), .unknown)
         XCTAssertNil(item.metrics)
     }
 
@@ -101,8 +138,8 @@ import SwiftUI
         let catalog = center.catalog
         let result = StatusSummary(target: catalog.targets[0], catalog: catalog, feed: nil, date: clock)
         XCTAssertEqual(result.online, 250)
-        XCTAssertEqual(result.offline, 230)
-        XCTAssertEqual(result.pending, 20)
+        XCTAssertEqual(result.offline, 0)
+        XCTAssertEqual(result.pending, 250)
         XCTAssertEqual(result.average(\.cpu), 50)
         #if DEBUG
         defer { try? StatusStorage.remove(.testDirectory) }

@@ -6,7 +6,11 @@ extension OrbitUITests {
         let tile = app.buttons["connection.ZGX7"]
         XCTAssertTrue(tile.waitForExistence(timeout: 7))
         XCTAssertEqual(tile.value as? String, "HP ZGX Nano G1n")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Reachable'")).firstMatch.waitForExistence(timeout: 5))
+        let indicators = app.descendants(matching: .any)
+        for label in ["Online", "Unknown"] {
+            let indicator = indicators.matching(NSPredicate(format: "label == %@", label)).firstMatch
+            XCTAssertTrue(indicator.waitForExistence(timeout: 5), "Missing \(label) status in the grid")
+        }
         app.buttons["layout"].tap()
         let grid = app.buttons["gridSize"].exists ? app.buttons["gridSize"] : app.buttons["Grid Size"]
         grid.tap()

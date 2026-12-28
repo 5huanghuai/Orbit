@@ -17,17 +17,9 @@ struct ConnectionTile<Actions: View>: View {
     private var hardwareTile: Bool { showIcons && !previews.contains(mac.id) }
 
     @Environment(\.accessibilityReduceMotion) private var reduced
-    private var online: Bool? {
-        if connected { return true }
-        switch StatusCenter.shared.reading(mac.id)?.presence(at: .now) {
-        case .online: return true
-        case .offline: return false
-        default: return nil
-        }
-    }
-    private var stateLabel: String {
-        guard let online else { return "Checking connection" }
-        return online ? "Reachable" : "Not responding"
+    private var presence: Presence {
+        if connected { return .online }
+        return StatusCenter.shared.reading(mac.id)?.presence(at: .now) ?? .unknown
     }
 
     private struct StatusKey: Hashable {
@@ -45,13 +37,13 @@ struct ConnectionTile<Actions: View>: View {
         .overlay(alignment: .topLeading) {
             if monitor || connected {
                 Circle()
-                    .fill(online == true ? Color.green : online == false ? .gray : .orange)
+                    .fill(presence.tint)
                     .frame(width: 10, height: 10)
                     .overlay(Circle().stroke(.white.opacity(0.92), lineWidth: 1.4))
                     .shadow(color: .black.opacity(0.16), radius: 2, y: 1)
                     .padding(compact && !list ? 10 : 13)
                     .allowsHitTesting(false)
-                    .accessibilityElement().accessibilityLabel(stateLabel)
+                    .accessibilityElement().accessibilityLabel(presence.rawValue)
             }
         }
         .task(id: StatusKey(mac: mac, poll: monitor && !connected)) {
