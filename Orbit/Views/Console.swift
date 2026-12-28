@@ -136,8 +136,9 @@ final class Console: NSObject, TerminalViewDelegate {
         }
         guard self.theme != theme else { return }
         self.theme = theme
-        view.nativeBackgroundColor = theme.background
-        view.backgroundColor = theme.background
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        view.nativeBackgroundColor = .clear
         view.nativeForegroundColor = theme.text
         view.caretColor = theme.tint
         view.selectedTextBackgroundColor = theme.tint.withAlphaComponent(0.3)

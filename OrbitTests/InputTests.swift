@@ -55,6 +55,17 @@ extension OrbitTests {
         XCTAssertNil(console.context.directory)
     }
 
+    func testTerminalLeavesThemedPanelVisible() {
+        let console = Console(SSHConnection())
+        defer { console.end() }
+        for theme in TerminalTheme.allCases {
+            console.configure(theme, size: 14)
+            XCTAssertFalse(console.view.isOpaque)
+            XCTAssertEqual(console.view.nativeBackgroundColor.cgColor.alpha, 0)
+            XCTAssertEqual(console.view.backgroundColor?.cgColor.alpha, 0)
+        }
+    }
+
     func testSearchSelectsExistingTextWithoutChangingBuffer() {
         let console = Console(SSHConnection())
         defer { console.end() }
