@@ -131,7 +131,7 @@ extension LoopbackTests {
         model.trust()
         try await until("SSH did not authenticate") { model.phase == .connected }
         let terminal = try XCTUnwrap(model.console?.view)
-        let buffer = { String(decoding: terminal.getTerminal().getBufferAsData(), as: UTF8.self) }
+        let buffer = { String(decoding: terminal.getBufferAsData(), as: UTF8.self) }
         try await until("Missing PTY output") { buffer().contains("SSH test server") }
         model.console?.sizeChanged(source: terminal, newCols: 96, newRows: 34)
         terminal.send(txt: "size\r")

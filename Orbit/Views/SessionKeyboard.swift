@@ -275,7 +275,7 @@ extension SessionKeyboard {
         }
         func navigationKey(_ name: String, _ code: String, icon: String? = nil, text: String? = nil) -> Key {
             key(name, icon, text: text) { view in
-                let sequence = cursor(code, application: view.getTerminal().applicationCursor,
+                let sequence = cursor(code, application: view.terminalInputStateSnapshot()?.applicationCursor ?? false,
                                       control: view.controlModifier, meta: view.metaModifier)
                 view.controlModifier = false
                 view.metaModifier = false

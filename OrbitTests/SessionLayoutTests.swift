@@ -62,7 +62,7 @@ extension LoopbackTests {
         try await until("No input after resize") { client.currentImage !== image }
         console.view.send(txt: "after-resize\r")
         try await until("Shell not interactive after resize") {
-            String(decoding: console.view.getTerminal().getBufferAsData(), as: UTF8.self).contains("echo after-resize")
+            String(decoding: console.view.getBufferAsData(), as: UTF8.self).contains("echo after-resize")
         }
     }
 
@@ -105,11 +105,11 @@ extension LoopbackTests {
             if let view = session.console?.view {
                 XCTAssertLessThanOrEqual(view.bounds.width, primary.width + 1)
                 XCTAssertGreaterThan(view.bounds.width, primary.width * 0.8)
-                grids[name] = view.getTerminal().cols
+                grids[name] = view.terminalDimensions.cols
                 let marker = "check-" + name.lowercased()
                 view.send(txt: marker + "\r")
                 try await until("No \(session.service) echo at \(name)") {
-                    String(decoding: view.getTerminal().getBufferAsData(), as: UTF8.self).contains("echo " + marker)
+                    String(decoding: view.getBufferAsData(), as: UTF8.self).contains("echo " + marker)
                 }
             } else if let client = session.desktop {
                 let before = client.currentImage

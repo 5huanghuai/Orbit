@@ -82,7 +82,7 @@ extension LoopbackTests {
         let view = try XCTUnwrap(session.console?.view)
         view.send(txt: "hello\r")
         try await until("PTY did not echo") {
-            String(decoding: view.getTerminal().getBufferAsData(), as: UTF8.self).contains("echo hello")
+            String(decoding: view.getBufferAsData(), as: UTF8.self).contains("echo hello")
         }
         view.send(txt: "fixture-network-drop\r")
         try await until("Network recovery did not restore the same workspace") {

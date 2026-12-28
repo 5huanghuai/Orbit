@@ -7,7 +7,7 @@ final class TerminalContext {
     var directory: String?
     var grid = ""
 
-    static func displayPath(_ bytes: ArraySlice<UInt8>) -> String? {
+    nonisolated static func displayPath(_ bytes: ArraySlice<UInt8>) -> String? {
         guard bytes.count <= 4096, let string = String(bytes: bytes, encoding: .utf8),
               string.hasPrefix("file://"), let components = URLComponents(string: string),
               components.user == nil, components.password == nil, components.port == nil,
@@ -51,11 +51,11 @@ final class RemoteTerminal: TerminalView {
         }
         return success
     }
-    override func isProcessTrusted(source: Terminal) -> Bool { false }
+    nonisolated override func isProcessTrusted(source: Terminal) -> Bool { false }
 }
 
 @MainActor
-final class Console: NSObject, @preconcurrency TerminalViewDelegate {
+final class Console: NSObject, TerminalViewDelegate {
     let view: RemoteTerminal
     let context = TerminalContext()
     private weak var connection: SSHConnection?
@@ -64,6 +64,7 @@ final class Console: NSObject, @preconcurrency TerminalViewDelegate {
     private var flush: Task<Void, Never>?
     private var lastSize: (Int, Int)?
     private var finished = false
+    private var directoryObserver: TerminalOscObservation?
 
     init(_ connection: SSHConnection, viewport: CGSize? = nil, workspace: Bool = false) {
         self.connection = connection
@@ -76,9 +77,13 @@ final class Console: NSObject, @preconcurrency TerminalViewDelegate {
                               font: font)
         super.init()
         view.terminalDelegate = self
-        view.getTerminal().setCursorStyle(.steadyBar)
-        view.getTerminal().registerOscHandler(code: 7) { [weak context] bytes in
-            context?.directory = TerminalContext.displayPath(bytes)
+        view.setCursorStyle(.steadyBar)
+        directoryObserver = view.observeOscEvents(codes: [7]) { [weak self] event in
+            let directory = TerminalContext.displayPath(event.payload[...])
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !self.finished else { return }
+                self.context.directory = directory
+            }
         }
         view.inputView = nil
         view.keyboardAppearance = .default
@@ -116,6 +121,8 @@ final class Console: NSObject, @preconcurrency TerminalViewDelegate {
 
     func end() {
         finished = true
+        directoryObserver?.cancel()
+        directoryObserver = nil
         flush?.cancel()
         pending = []
         hideKeyboard()
@@ -152,7 +159,7 @@ final class Console: NSObject, @preconcurrency TerminalViewDelegate {
     func setTerminalTitle(source: TerminalView, title: String) {}
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
     func scrolled(source: TerminalView, position: Double) {}
-    func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {}
+    func requestOpenLink(source: TerminalView, request: TerminalLinkRequest) {}
     func clipboardCopy(source: TerminalView, content: Data) {}
     func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
 }

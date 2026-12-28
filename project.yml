@@ -14,7 +14,7 @@ packages:
     path: Packages/rootshell-vnc
   SwiftTerm:
     url: https://github.com/migueldeicaza/SwiftTerm.git
-    exactVersion: 1.11.2
+    exactVersion: 1.99.6
   swift-nio-ssh:
     url: https://github.com/apple/swift-nio-ssh.git
     exactVersion: 0.15.5

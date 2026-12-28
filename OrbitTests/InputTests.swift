@@ -7,6 +7,7 @@ import LocalAuthentication
 import NIOSSH
 import rootshellVNC
 import CryptoKit
+import class SwiftTerm.Terminal
 @testable import Orbit
 
 extension OrbitTests {
@@ -19,24 +20,38 @@ extension OrbitTests {
         }
     }
 
-    func testShellPathIsDisplayOnly() {
+    func testShellPathIsDisplayOnly() async throws {
         func path(_ value: String) -> String? { TerminalContext.displayPath(Array(value.utf8)[...]) }
         let console = Console(SSHConnection())
         defer { console.end() }
         let terminal = console.view
-        XCTAssertFalse(terminal.isProcessTrusted(source: terminal.getTerminal()))
+        let untrusted = Terminal(delegate: terminal)
+        XCTAssertFalse(terminal.isProcessTrusted(source: untrusted))
+        func waitForDirectory(_ expected: String?) async throws {
+            for _ in 0..<100 {
+                if console.context.directory == expected { return }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertEqual(console.context.directory, expected)
+        }
         XCTAssertNil(console.context.label(account: "demo"))
         terminal.feed(text: "\u{1b}]7;file://studio/Users/demo/Test%20Project\u{7}")
+        try await waitForDirectory("/Users/demo/Test Project")
         XCTAssertEqual(console.context.label(account: "demo"), "~/Test Project")
         XCTAssertEqual(console.context.label(account: "dem"), "/Users/demo/Test Project")
-        XCTAssertNil(terminal.getTerminal().hostCurrentDirectory)
+        untrusted.terminalLock.withLock {
+            untrusted.feed(text: "\u{1b}]7;file://studio/Users/demo/Test%20Project\u{7}")
+            XCTAssertNil(untrusted.hostCurrentDirectory)
+        }
         terminal.feed(text: "\u{1b}]7;file:///home/demo/\u{1b}\\")
+        try await waitForDirectory("/home/demo/")
         XCTAssertEqual(console.context.label(account: "demo"), "~")
         for invalid in ["file://studio/a%0Aline", "file://demo:pass@studio/p", "file:///a?b", "https://example.com/a",
                         "file:///a%E2%80%AEtxt", "file:///a%07b", "file:///" + String(repeating: "a", count: 4096)] {
             XCTAssertNil(path(invalid))
         }
         terminal.feed(text: "\u{1b}]7;invalid\u{7}")
+        try await waitForDirectory(nil)
         XCTAssertNil(console.context.directory)
     }
 
@@ -45,13 +60,13 @@ extension OrbitTests {
         defer { console.end() }
         let view = console.view
         view.feed(text: "before\r\nProjects\r\nafter\r\nProjects")
-        let before = view.getTerminal().getBufferAsData()
+        let before = view.getBufferAsData()
         XCTAssertTrue(view.findNext("Projects"))
         XCTAssertTrue(view.findPrevious("projects"))
         XCTAssertFalse(view.findNext("not-found"))
         view.clearSearch()
         XCTAssertFalse(view.selectionActive)
-        XCTAssertEqual(before, view.getTerminal().getBufferAsData())
+        XCTAssertEqual(before, view.getBufferAsData())
     }
 
     func testTerminalUsesSystemKeyboardAndCursorMode() throws {

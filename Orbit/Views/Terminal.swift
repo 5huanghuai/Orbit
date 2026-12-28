@@ -187,7 +187,7 @@ struct TerminalScreen: View {
                     ForEach(Array(["←", "↑", "↓", "→"].enumerated()), id: \.offset) { i, arrow in
                         shortcut(arrow, width: step) {
                             console.view.send(txt: SessionKeyboard.cursor(["D","A","B","C"][i],
-                                application: console.view.getTerminal().applicationCursor, control: false, meta: false))
+                                application: console.view.terminalInputStateSnapshot()?.applicationCursor ?? false, control: false, meta: false))
                         }
                     }
                     shortcut("⌥", width: step) { beginTyping(option: true) }.accessibilityLabel("Alt")
