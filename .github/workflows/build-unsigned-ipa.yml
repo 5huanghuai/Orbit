@@ -80,6 +80,11 @@ jobs:
             -skipPackagePluginValidation \
             -skipMacroValidation 2>&1 | tee resolve.log
 
+      # Do NOT pass -sdk iphoneos here: it overrides SDKROOT=watchos for the
+      # embedded OrbitWatch target and makes actool compile the watch icon set
+      # for iphoneos ("AppIcon did not have any applicable content").
+      # -destination 'generic/platform=iOS' selects the iOS destination while
+      # each target keeps its own SDKROOT (iOS app / watchOS watch app).
       - name: Build Orbit for iphoneos (unsigned)
         id: build
         shell: bash
@@ -89,7 +94,6 @@ jobs:
             -project Orbit.xcodeproj \
             -scheme Orbit \
             -configuration Release \
-            -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             -skipPackagePluginValidation \
