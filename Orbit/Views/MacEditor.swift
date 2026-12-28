@@ -52,11 +52,27 @@ struct MacEditor: View {
         return nil
     }
 
+    private func selectSystem(linux: Bool) {
+        let changed = draft.linux != linux
+        draft.platform = linux ? "Linux" : "macOS"
+        guard changed else { return }
+        draft.screenEnabled = !linux
+        draft.screenLogin = linux ? .vnc : .mac
+        draft.preferWorkspaceTern = nil
+        passwords = EditorPasswords()
+    }
+
     var body: some View {
         Form {
             Section {
-                LabelField(symbol: "desktopcomputer", label: "Name", hint: "MacBook Pro", value: $draft.name)
-                LabelField(symbol: "person", label: "Username", hint: "Short name", value: $draft.username)
+                if draft.platform == nil || draft.platform == "macOS" || draft.linux {
+                    Picker("System", selection: Binding(get: { draft.linux }, set: selectSystem)) {
+                        Text("macOS").tag(false)
+                        Text("Linux").tag(true)
+                    }.pickerStyle(.segmented)
+                }
+                LabelField(symbol: "desktopcomputer", label: "Name", hint: "My Computer", value: $draft.name)
+                LabelField(symbol: "person", label: "Username", hint: draft.linux ? "SSH username" : "Short name", value: $draft.username)
                 if draft.screenLogin == .vnc || !draft.offersScreen {
                     if !draft.useSSHKey { secret("SSH password", $passwords.ssh, saved: storedSSH) }
                     if draft.offersScreen { secret("VNC password", $passwords.vnc, saved: storedScreen) }
@@ -94,7 +110,7 @@ struct MacEditor: View {
                     Button("Tailscale", systemImage: "point.3.connected.trianglepath.dotted") { tailnet = true }
                         .accessibilityIdentifier("browseTailnet")
                 }.buttonStyle(.borderless).font(.subheadline.weight(.medium))
-                address(.local, "192.168.1.20 or Mac.local", $draft.local)
+                address(.local, "192.168.1.20 or hostname", $draft.local)
                 address(.tailscale, "100.x.x.x or MagicDNS name", $draft.tailscale)
                 if draft.cleaned().routes().count == 2 {
                     Picker("Try first", selection: $draft.preferred) {
@@ -112,22 +128,27 @@ struct MacEditor: View {
                 Toggle("Screen Sharing", isOn: Binding(get: { draft.offersScreen }, set: { value in
                     draft.screenEnabled = value
                     if value && draft.linux { draft.screenLogin = .vnc }
-                    passwords = EditorPasswords()
+                    if draft.screenLogin == .vnc { passwords.vnc = "" }
+                    else { passwords = EditorPasswords() }
                 })).accessibilityIdentifier("enableScreen")
                 if draft.offersScreen {
-                Picker("Screen login", selection: $draft.screenLogin) {
-                    ForEach(ScreenLogin.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
-                NavigationLink {
-                    ProfileScreenSettings(options: $draft.options, login: draft.screenLogin)
-                } label: {
-                    LabeledContent("Screen options", value: draft.options.tunnel ? "SSH tunnel" : draft.options.resolvedQuality().label)
-                }.accessibilityIdentifier("screenOptions")
-                NavigationLink {
-                    GestureControlsView(input: $draft.options.input, detectedMac: draft.macControls())
-                } label: {
-                    Label("Gestures & Keyboard", systemImage: "hand.tap")
-                }.accessibilityIdentifier("editorGestures")
+                    if draft.linux && draft.screenLogin == .vnc {
+                        LabeledContent("Screen login", value: ScreenLogin.vnc.rawValue)
+                    } else {
+                        Picker("Screen login", selection: $draft.screenLogin) {
+                            ForEach(ScreenLogin.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                    }
+                    NavigationLink {
+                        ProfileScreenSettings(options: $draft.options, login: draft.screenLogin)
+                    } label: {
+                        LabeledContent("Screen options", value: draft.options.tunnel ? "SSH tunnel" : draft.options.resolvedQuality().label)
+                    }.accessibilityIdentifier("screenOptions")
+                    NavigationLink {
+                        GestureControlsView(input: $draft.options.input, detectedMac: draft.macControls())
+                    } label: {
+                        Label("Gestures & Keyboard", systemImage: "hand.tap")
+                    }.accessibilityIdentifier("editorGestures")
                 } else {
                     Text("SSH and Files work on their own. Choose Set Up Screen after saving to check the host or install a private Linux desktop.")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -137,10 +158,12 @@ struct MacEditor: View {
                     Text("Device key").tag(true)
                 }
                 if draft.useSSHKey { NavigationLink("Set up SSH key") { KeyView() } }
-                Picker("Tern", selection: $draft.preferWorkspaceTern) {
-                    Text("Automatic").tag(nil as Bool?)
-                    Text("Open on Mac").tag(false as Bool?)
-                    Text("Persistent SSH").tag(true as Bool?)
+                if !draft.linux || draft.preferWorkspaceTern == false {
+                    Picker("Tern", selection: $draft.preferWorkspaceTern) {
+                        Text("Automatic").tag(nil as Bool?)
+                        Text("Open on Mac").tag(false as Bool?)
+                        Text("Persistent SSH").tag(true as Bool?)
+                    }
                 }
                 DisclosureGroup("Ports") {
                     LabelField(symbol: "display", label: "Screen", hint: "5900", value: $desktopPort)
@@ -182,7 +205,7 @@ struct MacEditor: View {
                         catch { self.error = error.localizedDescription }
                     }
                     Button("Reset SSH host trust", role: .destructive) { clearTrust = true }
-                } footer: { Text("Changing an address, login or port clears saved passwords for this Mac.") }
+                } footer: { Text("Changing an address, login or port clears saved passwords for this computer.") }
             }
         }
         .onChange(of: draft.screenLogin) { draft.options.tunnel = true; passwords = EditorPasswords() }
@@ -190,16 +213,16 @@ struct MacEditor: View {
         .onChange(of: scene) { if scene == .background { passwords = EditorPasswords() } }
         .navigationDestination(isPresented: $tailnet) {
             TailnetView(library: library, pickingAddress: true) { match in
+                if !existing {
+                    if match.linux || match.platform == "macOS" {
+                        selectSystem(linux: match.linux)
+                    } else {
+                        draft.platform = match.platform
+                    }
+                }
                 if draft.name.trim.isEmpty { draft.name = match.name }
                 draft.tailscale = match.tailscale
                 draft.preferred = .tailscale
-                if !existing {
-                    draft.platform = match.platform
-                    if match.linux {
-                        draft.screenEnabled = false
-                        draft.screenLogin = .vnc
-                    }
-                }
                 tailnet = false
             }
         }
@@ -216,7 +239,7 @@ struct MacEditor: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .scrollContentBackground(.hidden).background { OrbitBackdrop(quiet: true) }
-        .navigationTitle(draft.linux ? (existing ? "Edit Device" : "Add a Device") : (existing ? "Edit Mac" : "Add a Mac"))
+        .navigationTitle(existing ? "Edit Computer" : "Add a Computer")
         .toolbar {
             if editingPort != nil {
                 ToolbarItemGroup(placement: .keyboard) {

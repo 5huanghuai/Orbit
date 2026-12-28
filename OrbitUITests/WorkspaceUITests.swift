@@ -21,7 +21,7 @@ extension OrbitUITests {
     func testOMPShortcutShowsMissingTools() throws {
         try open(true)
         openConnection()
-        app.buttons["connect.OMP"].tap()
+        tapService("OMP")
         let user = app.textFields["loginUser"]
         XCTAssertTrue(user.waitForExistence(timeout: 5))
         user.tap()
@@ -43,7 +43,7 @@ extension OrbitUITests {
         try open(true)
         XCTAssertTrue(app.buttons["connection.Studio"].waitForExistence(timeout: 6))
         snapshot("Mac library")
-        app.buttons["Mac options"].tap()
+        app.buttons["Computer options"].tap()
         app.buttons["sshWorkspaces"].tap()
         signIn()
         XCTAssertTrue(app.buttons["Trust and connect"].waitForExistence(timeout: 7))

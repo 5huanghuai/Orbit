@@ -65,6 +65,17 @@ final class OrbitUITests: XCTestCase {
         add(image)
     }
 
+    func revealEditorField(_ field: XCUIElement) {
+        let form = app.collectionViews.firstMatch
+        for _ in 0..<8 {
+            if field.exists && field.isHittable { return }
+            let start = form.coordinate(withNormalizedOffset: .init(dx: 0.07, dy: 0.80))
+            let end = form.coordinate(withNormalizedOffset: .init(dx: 0.07, dy: 0.32))
+            start.press(forDuration: 0.06, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.12)
+        }
+        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 3))
+    }
+
     func openConnection() {
         let tile = app.buttons["connection.Studio"]
         XCTAssertTrue(tile.waitForExistence(timeout: 6))
@@ -75,11 +86,23 @@ final class OrbitUITests: XCTestCase {
         XCTAssertTrue(app.buttons["connect.OMP"].exists)
     }
 
-    func login(_ button: String, trusted: Bool = false) {
-        openConnection()
+    func tapService(_ button: String) {
         let action = app.buttons["connect." + button]
         XCTAssertTrue(action.waitForExistence(timeout: 8))
+        let window = app.windows.firstMatch
+        for _ in 0..<6 {
+            if action.isHittable && action.frame.midY < window.frame.maxY - 18 { break }
+            let start = window.coordinate(withNormalizedOffset: .init(dx: 0.52, dy: 0.77))
+            let end = window.coordinate(withNormalizedOffset: .init(dx: 0.52, dy: 0.41))
+            start.press(forDuration: 0.06, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.12)
+        }
+        XCTAssertTrue(action.isHittable)
         action.tap()
+    }
+
+    func login(_ button: String, trusted: Bool = false) {
+        openConnection()
+        tapService(button)
         if button == "Screen" || button == "Tern" { signInToScreen(trusted: trusted) }
         else { signIn() }
     }

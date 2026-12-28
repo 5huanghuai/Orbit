@@ -70,7 +70,7 @@ extension OrbitUITests {
     func testSystemLoginKeyboard() throws {
         try open(true)
         openConnection()
-        app.buttons["connect.SSH"].tap()
+        tapService("SSH")
         let user = app.textFields["loginUser"]
         XCTAssertTrue(user.waitForExistence(timeout: 5))
         user.tap()
@@ -125,6 +125,10 @@ extension OrbitUITests {
         snapshot("Shell connected")
         app.buttons["Keyboard"].tap()
         app.typeText("fixture-change-folder\n")
+        // Compact-height terminals hide the directory while the keyboard is docked.
+        if !folder.exists && app.buttons["hideTerminalKeyboard"].exists {
+            app.buttons["hideTerminalKeyboard"].tap()
+        }
         XCTAssertTrue(folder.wait(for: \.label, toEqual: "~/Source Code", timeout: 5))
         app.buttons["findTerminal"].tap()
         let query = app.textFields["terminalQuery"]

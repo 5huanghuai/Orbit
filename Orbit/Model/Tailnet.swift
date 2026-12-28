@@ -31,7 +31,7 @@ struct TailnetDevice: Identifiable, Codable, Hashable, Sendable {
     let available: Bool
 
     var address: String { addresses.first ?? "" }
-    var isLinux: Bool { system.lowercased() == "linux" || hardware.isSpark }
+    var isLinux: Bool { system != "macOS" && (system.lowercased() == "linux" || hardware.isSpark) }
     var hardware: MacHardware { MacHardware.inferred(from: [name, dns]) }
     var mobile: Bool { ["ios","ipados","android","tvos"].contains(system.lowercased()) }
     var suggested: Mac {

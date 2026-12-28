@@ -41,8 +41,8 @@ extension OrbitUITests {
 
     func testAppOpensWidgetLinkWithConfirmation() throws {
         try open(true)
-        XCTAssertTrue(app.buttons["Mac options"].waitForExistence(timeout: 6))
-        app.buttons["Mac options"].tap()
+        XCTAssertTrue(app.buttons["Computer options"].waitForExistence(timeout: 6))
+        app.buttons["Computer options"].tap()
         app.buttons["Set as favorite"].tap()
         app.open(URL(string: "orbit://observe/favorite")!)
         XCTAssertTrue(app.alerts["Open Observe?"].waitForExistence(timeout: 6))
@@ -53,8 +53,8 @@ extension OrbitUITests {
 
     func testObserveCaptureAndResume() throws {
         try open(true)
-        XCTAssertTrue(app.buttons["Mac options"].waitForExistence(timeout: 7))
-        app.buttons["Mac options"].tap()
+        XCTAssertTrue(app.buttons["Computer options"].waitForExistence(timeout: 7))
+        app.buttons["Computer options"].tap()
         app.buttons["Observe only"].tap()
         signInToScreen()
         XCTAssertTrue(app.buttons["Control"].waitForExistence(timeout: 10))
@@ -95,21 +95,15 @@ extension OrbitUITests {
     private func openScreenOptions() {
         let option = app.buttons["screenOptions"]
         XCTAssertTrue(app.buttons["deviceIcon"].waitForExistence(timeout: 5))
-        // The cover can place tab actions in the side rail.
-        for _ in 0..<3 where !option.exists || !option.isHittable {
-            let start = app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.4, dy: 0.76))
-            let end = app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.4, dy: 0.34))
-            start.press(forDuration: 0.12, thenDragTo: end)
-        }
-        XCTAssertTrue(option.waitForExistence(timeout: 4))
+        revealEditorField(option)
         option.tap()
     }
 
     func testDirectMacLoginRequiresConfirmation() throws {
         try open(gallery: true)
-        XCTAssertTrue(app.buttons["Mac options"].firstMatch.waitForExistence(timeout: 6))
-        app.buttons["Mac options"].firstMatch.tap()
-        app.buttons["Edit Mac"].tap()
+        XCTAssertTrue(app.buttons["Computer options"].firstMatch.waitForExistence(timeout: 6))
+        app.buttons["Computer options"].firstMatch.tap()
+        app.buttons["Edit Computer"].tap()
         openScreenOptions()
         let toggle = app.switches["screenTunnel"].switches.firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 3))
@@ -130,9 +124,9 @@ extension OrbitUITests {
 
     func testScreenPreferencesPersist() throws {
         try open(true)
-        XCTAssertTrue(app.buttons["Mac options"].waitForExistence(timeout: 7))
-        app.buttons["Mac options"].tap()
-        app.buttons["Edit Mac"].tap()
+        XCTAssertTrue(app.buttons["Computer options"].waitForExistence(timeout: 7))
+        app.buttons["Computer options"].tap()
+        app.buttons["Edit Computer"].tap()
         openScreenOptions()
         XCTAssertTrue(app.switches["screenTunnel"].waitForExistence(timeout: 3))
         XCTAssertEqual(app.switches["screenTunnel"].switches.firstMatch.value as? String, "1")
@@ -141,7 +135,7 @@ extension OrbitUITests {
         returnToEditor()
         app.buttons["save"].tap()
         openConnection()
-        app.buttons["connect.Screen"].tap()
+        tapService("Screen")
         XCTAssertTrue(app.staticTexts["Sign in to the SSH tunnel"].waitForExistence(timeout: 4))
         signIn()
         XCTAssertTrue(app.staticTexts["VNC password"].waitForExistence(timeout: 4))

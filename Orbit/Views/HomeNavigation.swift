@@ -157,7 +157,7 @@ extension HomeView {
                     ForEach(GalleryOrder.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
             }
-            Button("Mac setup guide", systemImage: "book") { panel = .guide }
+            Button("Computer setup guide", systemImage: "book") { panel = .guide }
         } label: {
             Image(systemName: layout.symbol)
         }.tint(.primary).accessibilityLabel("Layout and sorting").accessibilityIdentifier("layout")

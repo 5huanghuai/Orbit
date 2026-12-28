@@ -10,6 +10,35 @@ import CryptoKit
 @testable import Orbit
 
 extension OrbitTests {
+    func testSystemSelectionOverridesHardwareHint() throws {
+        let namedMac = TailnetDevice(id: "desktop", name: "DGX Spark", dns: "studio.example",
+                                     addresses: ["studio.example"], system: "macOS", online: true, available: true)
+        XCTAssertTrue(namedMac.hardware.isSpark)
+        XCTAssertFalse(namedMac.isLinux)
+        let host = namedMac.suggested
+        XCTAssertFalse(host.linux)
+        XCTAssertTrue(host.offersScreen)
+        XCTAssertEqual(host.screenLogin, .mac)
+        XCTAssertFalse(host.usesWorkspaceTern)
+        let copy = try JSONDecoder().decode(Mac.self, from: JSONEncoder().encode(host))
+        XCTAssertFalse(copy.linux)
+    }
+
+    func testLinuxVNCUsesTunnelAndSeparateLogins() throws {
+        var host = Mac(name: "Builder", local: "build.example", username: "demo",
+                       screenLogin: .vnc, platform: "Linux", screenEnabled: false)
+        let logins = EditorPasswords(ssh: "test-ssh", vnc: "test-screen")
+        XCTAssertEqual(try logins.logins(for: host).map { $0.0 }, [.terminal])
+        XCTAssertTrue(host.usesWorkspaceTern)
+        host.screenEnabled = true
+        host.options.tunnel = false
+        XCTAssertTrue(host.options.tunnel)
+        let saved = try logins.logins(for: host)
+        XCTAssertEqual(saved.map { $0.0 }, [.desktop, .terminal])
+        XCTAssertEqual(saved.map { $0.1.username }, ["", "demo"])
+        XCTAssertEqual(saved.map { $0.1.password }, [logins.vnc, logins.ssh])
+    }
+
     func testTailnetNormalizationAndCache() throws {
         let sample = #"""
         {"BackendState":"Running","Self":{"HostName":"Studio","OS":"macOS","TailscaleIPs":["100.80.1.1"]},"Peer":{
